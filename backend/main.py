@@ -1,5 +1,6 @@
 from datetime import date, datetime, timedelta
 from typing import Optional
+from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -87,7 +88,6 @@ class Notification(Base):
 
 
 class AnimalCreate(BaseModel):
-    animal_id: str
     name: Optional[str] = None
     animal_type: str
     breed: Optional[str] = None
@@ -98,6 +98,17 @@ class AnimalCreate(BaseModel):
     medical_history: Optional[str] = None
     last_vaccination: Optional[date] = None
     owner_id: Optional[int] = None
+
+
+class AnimalUpdate(BaseModel):
+    name: Optional[str] = None
+    animal_type: str = "Cow"
+    breed: Optional[str] = None
+    age: Optional[int] = None
+    gender: Optional[str] = None
+    location: Optional[str] = None
+    health_condition: Optional[str] = None
+    medical_history: Optional[str] = None
 
 
 class VaccinationCreate(BaseModel):
@@ -232,15 +243,33 @@ def animals():
 @app.post("/api/animals", status_code=201)
 def create_animal(payload: AnimalCreate):
     s = db()
-    if s.query(Animal).filter(Animal.animal_id == payload.animal_id).first():
-        s.close()
-        raise HTTPException(409, "Animal ID already exists")
-    row = Animal(**payload.model_dump())
+    row = Animal(animal_id=f"pending-{uuid4().hex}", **payload.model_dump())
     s.add(row)
+    s.flush()
+    animal_number = row.id
+    while s.query(Animal).filter(Animal.animal_id == f"PC-{animal_number:03d}").first():
+        animal_number += 1
+    row.animal_id = f"PC-{animal_number:03d}"
     s.commit()
     s.refresh(row)
     s.close()
     return {"id": row.id, "animal_id": row.animal_id}
+
+
+@app.put("/api/animals/{animal_id}")
+def update_animal(animal_id: int, payload: AnimalUpdate):
+    s = db()
+    row = s.query(Animal).filter(Animal.id == animal_id).first()
+    if not row:
+        s.close()
+        raise HTTPException(404, "Animal not found")
+    for field, value in payload.model_dump(exclude_unset=True).items():
+        setattr(row, field, value)
+    s.commit()
+    s.refresh(row)
+    result = dict(id=row.id, animal_id=row.animal_id, name=row.name, animal_type=row.animal_type, breed=row.breed, age=row.age, gender=row.gender, location=row.location, health_condition=row.health_condition, medical_history=row.medical_history)
+    s.close()
+    return result
 
 
 @app.delete("/api/animals/{animal_id}")
