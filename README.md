@@ -15,9 +15,8 @@ A full-stack livestock healthcare demo with:
 ```powershell
 cd backend
 py -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-python -m uvicorn main:app --reload --port 8000
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+cd ..
 ```
 
 API documentation: `http://localhost:8000/docs`
@@ -25,10 +24,13 @@ API documentation: `http://localhost:8000/docs`
 ### 2. Frontend
 
 ```powershell
-cd frontend
+cd ..
+npm install --prefix frontend
 npm install
 npm run dev
 ```
+
+`npm run dev` starts both the backend and frontend. Keep that terminal running while using the app.
 
 Open `http://localhost:3000`.
 
